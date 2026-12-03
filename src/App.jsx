@@ -14,8 +14,9 @@ import Peringatan from './sections/Peringatan.jsx';
 import Kitab from './sections/Kitab.jsx';
 import Youtube from './sections/Youtube.jsx';
 import Cadangan from './sections/Cadangan.jsx';
+import Production from './sections/Production.jsx';
 
-const SECTIONS = { upcoming: Upcoming, panel: PanelList, panduan: Panduan, peringatan: Peringatan, kitab: Kitab, youtube: Youtube, cadangan: Cadangan };
+const SECTIONS = { upcoming: Upcoming, panel: PanelList, panduan: Panduan, peringatan: Peringatan, kitab: Kitab, youtube: Youtube, cadangan: Cadangan, production: Production };
 const fromHash = () => {
   const h = window.location.hash.replace('#', '');
   return SECTIONS[h] ? h : 'upcoming';

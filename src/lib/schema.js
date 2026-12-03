@@ -13,6 +13,8 @@ export const SHEETS = {
   KITAB: ['id', 'nama_kitab', 'bilangan'],
   YOUTUBE: ['id', 'order', 'tajuk', 'youtube_url', 'custom_thumbnail', 'tarikh'],
   CADANGAN: ['id', 'tarikh', 'catatan', 'status', 'balasan_admin', 'created_at'],
+  // Production Tracker (Kanban). status: PROD.QUEUING | EDITING | DONE · muat_turun: BELUM | DAH
+  PRODUCTION: ['id', 'order', 'tarikh', 'tajuk', 'panel', 'status', 'muat_turun', 'editor', 'gdrive_url', 'remark'],
 };
 
 // Auto-translated Arabic columns written by Code.gs (mirrors TRANSLATE there). Read-only for the UI.
@@ -23,10 +25,13 @@ export const TRANSLATED = {
   KITAB: ['nama_kitab'],
   YOUTUBE: ['tajuk'],
   CADANGAN: ['catatan', 'balasan_admin'],
+  PRODUCTION: ['tajuk', 'panel'],
 };
 
 export const PANDUAN_KATEGORI = { PANEL: 'PANEL', SKRIP: 'SKRIP_PROMOSI' };
 export const STATUS = { BELUM: 'BELUM', SELESAI: 'SELESAI' };
+export const PROD = { QUEUING: 'QUEUING', EDITING: 'EDITING', DONE: 'DONE' };
+export const DL = { BELUM: 'BELUM', DAH: 'DAH' };
 
 export const emptyDB = () =>
   Object.fromEntries(Object.keys(SHEETS).map((k) => [k, []]));

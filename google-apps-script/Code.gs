@@ -22,8 +22,11 @@ var HEADERS = {
   PERINGATAN: ['id', 'order', 'petikan', 'arab', 'konteks'],
   KITAB:      ['id', 'nama_kitab', 'bilangan'],
   YOUTUBE:    ['id', 'order', 'tajuk', 'youtube_url', 'custom_thumbnail', 'tarikh'],
-  CADANGAN:   ['id', 'tarikh', 'catatan', 'status', 'balasan_admin', 'created_at', 'owner_hash']
+  CADANGAN:   ['id', 'tarikh', 'catatan', 'status', 'balasan_admin', 'created_at', 'owner_hash'],
+  // Production Tracker (Kanban): status = QUEUING | EDITING | DONE · muat_turun = BELUM | DAH
+  PRODUCTION: ['id', 'order', 'tarikh', 'tajuk', 'panel', 'status', 'muat_turun', 'editor', 'gdrive_url', 'remark']
 };
+var PROD_STATUS = ['QUEUING', 'EDITING', 'DONE'];
 // ---- Auto-translation BM -> Arabic ------------------------------------------
 // Source fields per tab; each gets a "<field>_ar" column (added to HEADERS below and to the
 // live Sheet automatically by the self-healing headers). Filled on create/update and by
@@ -36,13 +39,14 @@ var TRANSLATE = {
   PERINGATAN: ['petikan', 'konteks'],      // 'arab' is already Arabic
   KITAB:      ['nama_kitab'],
   YOUTUBE:    ['tajuk'],
-  CADANGAN:   ['catatan', 'balasan_admin']
+  CADANGAN:   ['catatan', 'balasan_admin'],
+  PRODUCTION: ['tajuk', 'panel']           // remark stays as typed (it is copied verbatim)
 };
 Object.keys(TRANSLATE).forEach(function (name) {
   TRANSLATE[name].forEach(function (f) { HEADERS[name].push(f + '_ar'); });
 });
 
-var BACKEND_VERSION = '2026.11.23';
+var BACKEND_VERSION = '2026.12.03';
 var HIDDEN_COLS = { owner_hash: true };       // never sent to the browser
 var NUMERIC_COLS = { order: true, bilangan: true };
 var PUBLIC_EDIT_FIELDS = ['tarikh', 'catatan']; // what a public owner may change in CADANGAN
@@ -244,6 +248,7 @@ function createRow_(name, item, isAdmin, ownerKey) {
     obj.order = data.rows.reduce(function (m, r) { return Math.max(m, Number(r.order) || 0); }, 0) + 1;
   }
   if (name === 'KITAB') obj.bilangan = Math.max(0, Number(obj.bilangan) || 0);
+  if (name === 'PRODUCTION') prodClean_(obj, true);
   obj.id = Utilities.getUuid().slice(0, 12);
   (TRANSLATE[name] || []).forEach(function (f) { obj[f + '_ar'] = toArabic_(obj[f]); });
 
@@ -276,6 +281,7 @@ function updateRow_(name, id, patch, isAdmin, ownerKey) {
   delete patch.created_at;
   if (name === 'CADANGAN' && patch.status !== undefined) patch.status = patch.status === 'SELESAI' ? 'SELESAI' : 'BELUM';
   if (patch.tarikh !== undefined && patch.tarikh !== '') patch.tarikh = isoDate_(patch.tarikh) || patch.tarikh;
+  if (name === 'PRODUCTION') prodClean_(patch, false);
   applyTranslationPatch_(name, row, patch, isAdmin);
 
   data.header.forEach(function (h, c) {
@@ -461,7 +467,7 @@ function rateLimit_(key, max, msg) {
  * Admin "Semak Kesihatan Google Sheet": tabs, row counts, missing columns, PIN, time zones.
  * Read-only: never creates tabs or columns.
  */
-var HEALTH_TABS = ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN'];
+var HEALTH_TABS = ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN', 'PRODUCTION'];
 function health_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var tabs = HEALTH_TABS.map(function (name) {
@@ -481,8 +487,32 @@ function health_() {
   };
 }
 
+/** PRODUCTION: only known status / download values; new cards start in QUEUING, not downloaded. */
+function prodClean_(o, isNew) {
+  if (o.status !== undefined || isNew) o.status = PROD_STATUS.indexOf(String(o.status)) >= 0 ? String(o.status) : 'QUEUING';
+  if (o.muat_turun !== undefined || isNew) o.muat_turun = o.muat_turun === 'DAH' ? 'DAH' : 'BELUM';
+  if (o.tajuk !== undefined && !String(o.tajuk).trim() && isNew) throw new Error('Tajuk diperlukan');
+}
+
+// Tabs added after the first setup (e.g. PRODUCTION) are created on first use, so an
+// existing Sheet keeps working without re-running setupSheets().
+var AUTO_CREATE_TABS = { PRODUCTION: true };
 function getSheet_(name) {
-  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh && AUTO_CREATE_TABS[name]) {
+    try { sh = ss.insertSheet(name); } catch (e) { return getSheetOrThrow_(ss, name); } // created by a parallel request
+    var h = HEADERS[name];
+    sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    h.forEach(function (col, i) {
+      sh.getRange(2, i + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat(NUMERIC_COLS[col] ? '0' : '@');
+    });
+  }
+  return sh || getSheetOrThrow_(ss, name);
+}
+function getSheetOrThrow_(ss, name) {
+  var sh = ss.getSheetByName(name);
   if (!sh) throw new Error('Tab "' + name + '" tidak dijumpai. Jalankan setupSheets() dahulu.');
   return sh;
 }

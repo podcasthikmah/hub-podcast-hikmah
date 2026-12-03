@@ -23,7 +23,7 @@ const test = async (name, fn) => { await fn(); passed++; console.log('  ✓', na
   try {
     await test('getAll returns all 7 sheets, no hidden columns', async () => {
       const d = ok(await get());
-      assert.deepEqual(Object.keys(d).sort(), ['CADANGAN', 'KITAB', 'PANDUAN', 'PANEL', 'PERINGATAN', 'UPCOMING', 'YOUTUBE']);
+      assert.deepEqual(Object.keys(d).sort(), ['CADANGAN', 'KITAB', 'PANDUAN', 'PANEL', 'PERINGATAN', 'PRODUCTION', 'UPCOMING', 'YOUTUBE']);
       // seedSampleData() on main leaves `hari` blank; the client derives it from `tarikh` (hariOf).
       assert.ok(d.UPCOMING.length >= 1, 'seed row present');
       assert.equal(typeof d.KITAB[0].bilangan, 'number');
@@ -284,6 +284,28 @@ const test = async (name, fn) => { await fn(); passed++; console.log('  ✓', na
       assert.equal(u.nama_kitab_ar, AR('Al-Hikam Syarah'));
     });
 
+    await test('PRODUCTION: tab auto-created for an existing Sheet; admin-only; status/download validated; remark kept verbatim', async () => {
+      const ss = rt.gs.SpreadsheetApp.getActiveSpreadsheet();
+      ss.deleteSheet(ss.getSheetByName('PRODUCTION')); // a Sheet set up before this feature
+      const all = (await (await fetch(`${URL_}?action=getAll`)).json());
+      assert.equal(all.ok, true, all.error);
+      assert.deepEqual(all.data.PRODUCTION, []);
+      assert.ok(rt.sheets.get('PRODUCTION'), 'tab created on first read');
+      assert.equal((await post({ action: 'create', sheet: 'PRODUCTION', item: { tajuk: 'X' } })).ok, false, 'public cannot create');
+      const c = ok(await post({ action: 'create', sheet: 'PRODUCTION', pin: PIN, item: { tajuk: 'Tafsir Kalami', panel: 'Dr Zainul Abidin', status: 'WHATEVER', muat_turun: 'maybe', remark: 'Baris 1\nBaris 2' } }));
+      assert.equal(c.status, 'QUEUING');
+      assert.equal(c.muat_turun, 'BELUM');
+      assert.equal(c.tajuk_ar, AR('Tafsir Kalami'));
+      assert.equal(c.remark, 'Baris 1\nBaris 2');
+      assert.ok(!('remark_ar' in c), 'remark is not translated');
+      assert.equal((await post({ action: 'update', sheet: 'PRODUCTION', id: c.id, patch: { status: 'DONE' } })).ok, false, 'public cannot move cards');
+      const u = ok(await post({ action: 'update', sheet: 'PRODUCTION', id: c.id, pin: PIN, patch: { muat_turun: 'DAH', status: 'EDITING' } }));
+      assert.equal(u.muat_turun, 'DAH');
+      assert.equal(u.status, 'EDITING');
+      assert.equal(ok(await post({ action: 'update', sheet: 'PRODUCTION', id: c.id, pin: PIN, patch: { status: 'nope' } })).status, 'QUEUING');
+      ok(await post({ action: 'delete', sheet: 'PRODUCTION', id: c.id, pin: PIN }));
+    });
+
     await test('PANEL masa: stored as text "HH:mm", read back clean (incl. Sheet time cells & 12h text), cleared when empty', async () => {
       const p = ok(await post({ action: 'create', sheet: 'PANEL', pin: PIN, item: { tajuk: 'Masa Test', nama_panel: 'Ustaz M', tarikh: '2030-01-05', masa: '21:00' } }));
       assert.equal(p.masa, '21:00');
@@ -305,7 +327,7 @@ const test = async (name, fn) => { await fn(); passed++; console.log('  ✓', na
       assert.equal((await post({ action: 'health' })).ok, false, 'public cannot run health');
       const h = ok(await post({ action: 'health', pin: PIN }));
       assert.equal(h.pinSet, true);
-      assert.deepEqual(h.tabs.map((t) => t.name), ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN']);
+      assert.deepEqual(h.tabs.map((t) => t.name), ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN', 'PRODUCTION']);
       const panel = h.tabs.find((t) => t.name === 'PANEL');
       assert.ok(panel.exists && panel.rows > 0 && panel.missing.length === 0, JSON.stringify(panel));
       const sh = rt.sheets.get('PANEL'); const iM = sh.data[0].indexOf('masa');

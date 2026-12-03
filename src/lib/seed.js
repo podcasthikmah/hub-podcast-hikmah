@@ -49,5 +49,11 @@ export function buildSeed() {
       { id: 'cd2', tarikh: addDays(-6), catatan: 'Mohon panduan panel dihantar sekurang-kurangnya 3 hari sebelum rakaman.', status: 'SELESAI', balasan_admin: 'Terima kasih! Kini pautan hub ini dikongsi sebaik sahaja panel disahkan.', created_at: addDays(-6) },
       { id: 'cd3', tarikh: addDays(-9), catatan: 'Boleh tak sediakan thumbnail yang konsisten untuk semua episod?', status: 'BELUM', balasan_admin: 'Sedang dibincangkan bersama pasukan grafik.', created_at: addDays(-9) },
     ],
+    PRODUCTION: [
+      { id: 'pr-q1', order: 1, tarikh: addDays(-1), tajuk: 'Adab Penuntut Ilmu', panel: 'Ustaz Amirul Hakim & Sdr. Faiz Azman', status: 'QUEUING', muat_turun: 'BELUM', editor: '', gdrive_url: '', remark: '' },
+      { id: 'pr-q2', order: 2, tarikh: addDays(-4), tajuk: 'Keluarga Sakinah: Komunikasi Suami Isteri', panel: 'Ustazah Siti Aisyah', status: 'QUEUING', muat_turun: 'DAH', editor: '', gdrive_url: '', remark: '' },
+      { id: 'pr-e1', order: 3, tarikh: addDays(-8), tajuk: 'Mengurus Hati di Era Media Sosial', panel: 'Ustaz Hafiz Rahman & Dr. Nurul Huda Ismail', status: 'EDITING', muat_turun: 'DAH', editor: 'Syahmie', gdrive_url: '', remark: '' },
+      { id: 'pr-d1', order: 4, tarikh: addDays(-15), tajuk: 'Belia & Masjid', panel: 'Ustaz Abdullah Zawawi', status: 'DONE', muat_turun: 'DAH', editor: 'Syahmie', gdrive_url: 'https://drive.google.com/drive/folders/CONTOH_EP10', remark: 'Video penuh + 3 klip pendek.\nThumbnail versi 2 dalam folder yang sama.' },
+    ],
   };
 }

@@ -57,6 +57,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function mockDB() {
   let db = storage(MOCK_KEY, null);
+  if (db) db = { ...emptyDB(), ...db }; // tabs added later (e.g. PRODUCTION) start empty
   if (!db) {
     db = { ...emptyDB(), ...buildSeed(), _owners: {} };
     store(MOCK_KEY, db);
@@ -78,7 +79,7 @@ async function mockPost(p) {
   const isAdmin = Boolean(p.pin);
   if (p.action === 'health') {
     if (!isAdmin) throw new Error('Akses admin diperlukan');
-    const tabs = ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN']
+    const tabs = ['UPCOMING', 'PANEL', 'PANDUAN', 'PERINGATAN', 'KITAB', 'YOUTUBE', 'CADANGAN', 'PRODUCTION']
       .map((name) => ({ name, exists: true, rows: (db[name] || []).length, missing: [] }));
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return { version: 'mock', pinSet: true, scriptTz: tz, sheetTz: tz, tabs, at: new Date().toISOString() };
