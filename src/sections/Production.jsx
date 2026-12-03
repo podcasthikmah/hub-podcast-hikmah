@@ -195,12 +195,12 @@ export default function Production() {
       />
 
       {/* Phones: columns side by side with horizontal swipe; desktop: 3 equal columns. */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0" data-testid="pt-board">
+      <div className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0" data-testid="pt-board">
         {COLUMNS.map(({ id, emoji }) => (
           <div key={id} data-col={id} className="flex w-[85%] shrink-0 snap-start flex-col rounded-card border border-line bg-ink/[0.03] p-3 sm:w-[60%] lg:w-auto">
             <div className="mb-3 px-1">
               <h3 className="flex items-center gap-2 text-sm font-extrabold tracking-wide text-ink" dir="ltr">
-                <span data-testid="pt-col-title">{emoji} [ {t(`pt.col.${id}`)} ]</span>
+                <span data-testid="pt-col-title" lang="en">{emoji} [ {t(`pt.col.${id}`)} ]</span>
                 <span className="chip ms-auto bg-accent/15 text-primary" data-testid="pt-count">{byCol[id].length}</span>
               </h3>
               <p className="mt-0.5 text-xs text-muted">{t(`pt.colDesc.${id}`)}</p>

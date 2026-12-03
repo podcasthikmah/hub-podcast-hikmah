@@ -490,6 +490,12 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
       await synced(page);
       const row = () => sheet(rt, 'PRODUCTION').find((r) => r.tajuk === 'Tafsir Kalami E2E');
+      // wait until the Sheet reflects a save (the UI updates optimistically before the server answers)
+      const until = async (fn, what) => {
+        for (let i = 0; i < 150; i++) { try { if (fn()) return; } catch { /* row not there yet */ } await page.waitForTimeout(100); }
+        throw new Error(`timed out waiting for ${what}`);
+      };
+      await until(() => row(), 'card saved');
       assert.equal(row().status, 'QUEUING');
       const card = page.locator(`[data-card="${row().id}"]`);
       assert.ok(await page.locator('[data-col="QUEUING"]').locator(`[data-card="${row().id}"]`).count() === 1);
@@ -498,27 +504,23 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       const dl = card.getByTestId('pt-dl');
       assert.equal(await dl.getAttribute('data-value'), 'BELUM');
       await dl.selectOption('DAH');
-      await synced(page);
-      assert.equal(row().muat_turun, 'DAH', 'download status saved');
+      await until(() => row().muat_turun === 'DAH', 'download status saved');
       assert.equal(await card.getByTestId('pt-dl').getAttribute('data-value'), 'DAH');
 
       // QUEUING -> EDITING (editor defaults to Syahmie) -> DONE
       await card.getByRole('button', { name: /Mula Sunting/ }).click();
-      await synced(page);
-      assert.equal(row().status, 'EDITING');
+      await until(() => row().status === 'EDITING', 'moved to EDITING');
       assert.equal(await page.locator('[data-col="EDITING"]').locator(`[data-card="${row().id}"]`).count(), 1);
       assert.equal(await card.getByTestId('pt-editor').innerText(), 'Editor: Syahmie');
       await card.getByRole('button', { name: /Tandakan Siap/ }).click();
-      await synced(page);
-      assert.equal(row().status, 'DONE');
+      await until(() => row().status === 'DONE', 'moved to DONE');
 
       // DONE card: add Drive link + multi-paragraph remark
       await card.getByRole('button', { name: 'Edit', exact: true }).click();
       await page.fill('#f-gdrive_url', 'https://drive.google.com/drive/folders/E2E123');
       await page.fill('#f-remark', 'Video penuh siap.\nKlip pendek: 3 buah.');
       await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
-      await synced(page);
-      assert.equal(row().remark, 'Video penuh siap.\nKlip pendek: 3 buah.');
+      await until(() => row().remark === 'Video penuh siap.\nKlip pendek: 3 buah.', 'remark saved');
       const drive = card.getByTestId('pt-drive');
       assert.equal(await drive.innerText(), 'Buka Fail Google Drive');
       assert.equal(await drive.getAttribute('href'), 'https://drive.google.com/drive/folders/E2E123');
@@ -562,8 +564,7 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       await fetch(`http://localhost:${GAS_PORT}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pin: PIN, action: 'delete', sheet: 'PRODUCTION', id: q.id }) });
       await card.getByRole('button', { name: 'Padam', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Padam' }).click();
-      await synced(page);
-      assert.ok(!row(), 'deleted');
+      await until(() => !row(), 'card deleted');
     });
 
     await step('Admin Cadangan: Done toggle + reply sync', async () => {
