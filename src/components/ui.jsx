@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowUp, Pencil, Trash2, X, Plus, Inbox } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Trash2, X, Plus, Inbox, Lock } from 'lucide-react';
 import { cx } from '../lib/utils.js';
 import { useI18n } from '../lib/i18n.jsx';
 
@@ -138,6 +138,27 @@ export function FormModal({ open, onClose, title, fields, initial, onSubmit, sub
                     {f.help && <span className="block text-[13px] text-muted sm:text-xs">{f.help}</span>}
                   </span>
                 </label>
+              </div>
+            );
+          }
+          if (f.type === 'readonly') {
+            // locked, display-only value (filled in by another field); not focusable, not editable
+            const shown = f.display ? f.display(values) : values[f.name];
+            return (
+              <div key={f.name}>
+                <span className="label" id={`l-${f.name}`}>{f.label}</span>
+                <div
+                  id={`f-${f.name}`}
+                  role="textbox"
+                  aria-readonly="true"
+                  aria-labelledby={`l-${f.name}`}
+                  data-value={values[f.name] ?? ''}
+                  className="input flex min-h-12 cursor-not-allowed items-center gap-2 bg-ink/[0.04] text-ink"
+                >
+                  <span className={cx('min-w-0 flex-1 wrap-anywhere', !shown && 'text-muted')}>{shown || f.placeholder || '—'}</span>
+                  <Lock size={14} className="shrink-0 text-muted" aria-hidden="true" />
+                </div>
+                {f.help && <p className="mt-1.5 text-xs text-muted">{f.help}</p>}
               </div>
             );
           }

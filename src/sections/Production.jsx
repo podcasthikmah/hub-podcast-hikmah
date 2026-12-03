@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CircleCheckBig, Copy, Hourglass, Inbox, Link as 
 import { useData } from '../lib/store.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { DL, PROD } from '../lib/schema.js';
+import { deriveSchedule } from '../lib/schedule.js';
 import { byOrder, copyText, cx, isUrl, parseISO } from '../lib/utils.js';
 import { AddButton, ConfirmModal, FormModal, RowActions, SectionHeader, useEditor } from '../components/ui.jsx';
 
@@ -20,10 +21,21 @@ export function copyStamp(label, d = new Date()) {
   return `\n\n[${label}: ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(h12)}:${p(d.getMinutes())} ${d.getHours() < 12 ? 'AM' : 'PM'}]`;
 }
 
-const fields = (t) => [
-  { name: 'tajuk', label: t('pt.f.tajuk'), required: true },
-  { name: 'panel', label: t('pt.f.panel') },
-  { name: 'tarikh', label: t('pt.f.tarikh'), type: 'date' },
+const CURRENT = '__current'; // edit mode: card whose episode is not (or no longer) in the schedule
+const slotKey = (tarikh, tajuk) => `${String(tarikh || '').slice(0, 10)}|${String(tajuk || '').trim().toLowerCase()}`;
+
+/** Episode picker options: every dated List Panel episode (Upcoming + already recorded), newest first. */
+function episodeOptions(slots, values, { t, tr, fmt }) {
+  const opts = slots.map((s) => ({ value: s.id, label: `${tr(s, 'tajuk')} — ${tr(s, 'panel') || '—'} (${fmt.date(s.tarikh)})` }));
+  if (values._slot === CURRENT) opts.unshift({ value: CURRENT, label: `${tr(values, 'tajuk')}${values.panel ? ` — ${tr(values, 'panel')}` : ''}${values.tarikh ? ` (${fmt.date(values.tarikh)})` : ''}` });
+  if (!opts.length) return [{ value: '', label: t('pt.f.noEpisodes') }];
+  return [{ value: '', label: t('pt.f.pick') }, ...opts];
+}
+
+const fields = ({ t, tr, fmt }, slots, values) => [
+  { name: '_slot', label: t('pt.f.tajuk'), type: 'select', required: true, options: episodeOptions(slots, values, { t, tr, fmt }), help: t('pt.f.pickHelp') },
+  { name: 'panel', label: t('pt.f.panel'), type: 'readonly', display: (v) => tr(v, 'panel'), placeholder: t('pt.f.auto') },
+  { name: 'tarikh', label: t('pt.f.tarikh'), type: 'readonly', display: (v) => (v.tarikh ? fmt.tarikhHari(v.tarikh) : ''), placeholder: t('pt.f.auto') },
   { name: 'status', label: t('pt.f.status'), type: 'select', options: COLUMNS.map((c) => ({ value: c.id, label: `${c.emoji} ${t(`pt.col.${c.id}`)}` })) },
   { name: 'muat_turun', label: t('pt.f.dl'), type: 'select', options: [DL.BELUM, DL.DAH].map((v) => ({ value: v, label: t(`pt.dl.${v}`) })) },
   { name: 'editor', label: t('pt.f.editor'), placeholder: t('pt.f.editorPh') },
@@ -178,12 +190,36 @@ function Card({ item, onEdit, onDelete }) {
 
 export default function Production() {
   const { db, isAdmin, create, update, remove } = useData();
-  const { t, tr } = useI18n();
+  const i18n = useI18n();
+  const { t, tr } = i18n;
   const { editing, setEditing, deleting, setDeleting } = useEditor();
+  // Episodes come from List Panel (same source as Upcoming Podcast); 'Belum Ditentukan' is excluded.
+  const slots = useMemo(() => deriveSchedule(db.PANEL || [], { includePast: true }).reverse(), [db.PANEL]);
+  // Load the card into the form; an existing card is matched back to its schedule slot.
+  const initial = useMemo(() => {
+    if (!editing) return null;
+    if (!editing.id) return { ...editing, _slot: '' };
+    const hit = slots.find((s) => s.id === slotKey(editing.tarikh, editing.tajuk));
+    return { ...editing, _slot: hit ? hit.id : editing.tajuk ? CURRENT : '' };
+  }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps -- snapshot when the modal opens
+  const pick = (next, name) => {
+    if (name === '_slot') {
+      const s = slots.find((x) => x.id === next._slot);
+      next = s
+        ? { ...next, tajuk: s.tajuk, tajuk_ar: s.tajuk_ar, panel: s.panel, panel_ar: s.panel_ar, tarikh: s.tarikh, hari: s.hari }
+        : next._slot === CURRENT ? { ...next, ...Object.fromEntries(['tajuk', 'tajuk_ar', 'panel', 'panel_ar', 'tarikh'].map((k) => [k, editing?.[k] ?? ''])) }
+        : { ...next, tajuk: '', tajuk_ar: '', panel: '', panel_ar: '', tarikh: '' };
+    }
+    return next;
+  };
   const rows = useMemo(() => [...(db.PRODUCTION || [])].sort(byOrder), [db.PRODUCTION]);
   const byCol = useMemo(() => Object.fromEntries(COLUMNS.map((c) => [c.id, rows.filter((r) => statusOf(r) === c.id)])), [rows]);
 
-  const save = (v) => (editing?.id ? update('PRODUCTION', editing.id, v) : create('PRODUCTION', v));
+  const save = (v) => {
+    // only the PRODUCTION columns go to the Sheet; the backend re-translates tajuk/panel into *_ar
+    const { _slot, hari, tajuk_ar, panel_ar, ...row } = v; // eslint-disable-line no-unused-vars
+    return editing?.id ? update('PRODUCTION', editing.id, row) : create('PRODUCTION', row);
+  };
 
   return (
     <section aria-labelledby="h-production">
@@ -224,8 +260,9 @@ export default function Production() {
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
         title={editing?.id ? t('pt.edit') : t('pt.add')}
-        fields={fields(t)}
-        initial={editing}
+        fields={fields(i18n, slots, initial || {})}
+        initial={initial}
+        onChange={pick}
         onSubmit={save}
       />
       <ConfirmModal open={Boolean(deleting)} onClose={() => setDeleting(null)} onConfirm={() => remove('PRODUCTION', deleting.id)} message={t('ui.deleteNamed', { name: tr(deleting, 'tajuk') })} />
