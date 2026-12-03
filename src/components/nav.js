@@ -1,4 +1,4 @@
-import { BookMarked, BookOpenCheck, CalendarDays, Lightbulb, MessageSquareQuote, PlaySquare, Users } from 'lucide-react';
+import { BookMarked, BookOpenCheck, CalendarDays, Lightbulb, MessageSquareQuote, PlaySquare, SquareKanban, Users } from 'lucide-react';
 
 /** `short` = bottom tab bar label (must fit ~72px at 12px). `desc` = "Lagi" sheet subtitle. */
 export const TABS = [
@@ -9,7 +9,8 @@ export const TABS = [
   { id: 'kitab', label: 'Promosi Kitab', short: 'Kitab', full: 'Promosi Kitab', icon: BookMarked, desc: 'Kekerapan promosi & skrip' },
   { id: 'youtube', label: 'Episod YT', short: 'Episod', full: 'Episode Podcast YT', icon: PlaySquare, desc: 'Galeri episod YouTube' },
   { id: 'cadangan', label: 'Cadangan', short: 'Cadangan', full: 'Cadangan', icon: Lightbulb, desc: 'Kongsi idea penambahbaikan' },
+  { id: 'production', label: 'Production Tracker', short: 'Produksi', full: 'Production Tracker', icon: SquareKanban, desc: 'Status suntingan episod' },
 ];
 
-/** Phones show these 4 + "Lagi"; tablets (md) show all 7. */
+/** Phones show these 4 + "Lagi"; tablets (md) show all tabs. */
 export const PRIMARY = ['upcoming', 'panel', 'panduan', 'cadangan'];

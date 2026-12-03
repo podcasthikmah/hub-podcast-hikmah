@@ -474,6 +474,99 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       await page.waitForFunction(() => [...document.querySelectorAll('section li img')].some((i) => i.complete && i.naturalWidth > 120));
     });
 
+    await step('Production Tracker: 3 columns, download toggle, move cards, Drive button, remark pre-wrap + copy with timestamp (BM + عربي)', async () => {
+      await go(page, 'production');
+      await page.getByRole('heading', { name: 'Production Tracker' }).first().waitFor();
+      for (const c of ['QUEUING', 'EDITING', 'DONE']) await page.locator(`[data-col="${c}"]`).waitFor();
+      assert.match(await page.locator('[data-col="QUEUING"]').getByTestId('pt-col-title').innerText(), /📥 \[ QUEUING \]/);
+      assert.match(await page.locator('[data-col="EDITING"]').getByTestId('pt-col-title').innerText(), /⏳ \[ EDITING IN PROGRESS \]/);
+      assert.match(await page.locator('[data-col="DONE"]').getByTestId('pt-col-title').innerText(), /✅ \[ DONE \]/);
+
+      // admin adds a card -> lands in QUEUING as "Belum Download"
+      await page.getByRole('button', { name: 'Tambah Kad' }).click();
+      await page.fill('#f-tajuk', 'Tafsir Kalami E2E');
+      await page.fill('#f-panel', 'Dr Zainul Abidin');
+      await page.fill('#f-tarikh', iso(-2));
+      await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
+      await synced(page);
+      const row = () => sheet(rt, 'PRODUCTION').find((r) => r.tajuk === 'Tafsir Kalami E2E');
+      // wait until the Sheet reflects a save (the UI updates optimistically before the server answers)
+      const until = async (fn, what) => {
+        for (let i = 0; i < 150; i++) { try { if (fn()) return; } catch { /* row not there yet */ } await page.waitForTimeout(100); }
+        throw new Error(`timed out waiting for ${what}`);
+      };
+      await until(() => row(), 'card saved');
+      assert.equal(row().status, 'QUEUING');
+      const card = page.locator(`[data-card="${row().id}"]`);
+      assert.ok(await page.locator('[data-col="QUEUING"]').locator(`[data-card="${row().id}"]`).count() === 1);
+      await card.getByTestId('pt-date').waitFor();
+      assert.match(await card.getByTestId('pt-date').innerText(), new RegExp(String(Number(iso(-2).slice(8)))));
+      const dl = card.getByTestId('pt-dl');
+      assert.equal(await dl.getAttribute('data-value'), 'BELUM');
+      await dl.selectOption('DAH');
+      await until(() => row().muat_turun === 'DAH', 'download status saved');
+      assert.equal(await card.getByTestId('pt-dl').getAttribute('data-value'), 'DAH');
+
+      // QUEUING -> EDITING (editor defaults to Syahmie) -> DONE
+      await card.getByRole('button', { name: /Mula Sunting/ }).click();
+      await until(() => row().status === 'EDITING', 'moved to EDITING');
+      assert.equal(await page.locator('[data-col="EDITING"]').locator(`[data-card="${row().id}"]`).count(), 1);
+      assert.equal(await card.getByTestId('pt-editor').innerText(), 'Editor: Syahmie');
+      await card.getByRole('button', { name: /Tandakan Siap/ }).click();
+      await until(() => row().status === 'DONE', 'moved to DONE');
+
+      // DONE card: add Drive link + multi-paragraph remark
+      await card.getByRole('button', { name: 'Edit', exact: true }).click();
+      await page.fill('#f-gdrive_url', 'https://drive.google.com/drive/folders/E2E123');
+      await page.fill('#f-remark', 'Video penuh siap.\nKlip pendek: 3 buah.');
+      await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
+      await until(() => row().remark === 'Video penuh siap.\nKlip pendek: 3 buah.', 'remark saved');
+      const drive = card.getByTestId('pt-drive');
+      assert.equal(await drive.innerText(), 'Buka Fail Google Drive');
+      assert.equal(await drive.getAttribute('href'), 'https://drive.google.com/drive/folders/E2E123');
+      assert.equal(await drive.getAttribute('target'), '_blank');
+      const remark = card.getByTestId('pt-remark');
+      assert.equal(await remark.evaluate((e) => getComputedStyle(e).whiteSpace), 'pre-wrap');
+      assert.equal(await remark.innerText(), 'Remark: Video penuh siap.\nKlip pendek: 3 buah.');
+      const order = await card.evaluate((el) => {
+        const d = el.querySelector('[data-testid="pt-drive"]'), r = el.querySelector('[data-testid="pt-remark"]');
+        return d.getBoundingClientRect().bottom <= r.getBoundingClientRect().top;
+      });
+      assert.ok(order, 'remark sits below the Drive button');
+      await card.getByTestId('pt-copy').click();
+      await card.getByText('Copied!').waitFor();
+      const clip = await page.evaluate(() => navigator.clipboard.readText());
+      assert.match(clip, /^Video penuh siap\.\nKlip pendek: 3 buah\.\n\n\[Disalin pada: \d{2}\/\d{2}\/\d{4} \d{2}:\d{2} (AM|PM)\]$/, clip);
+
+      // Arabic mode: translated labels, original remark, same structure
+      await page.click('[data-lang-option="ar"]');
+      await page.getByRole('heading', { name: 'متابعة الإنتاج' }).first().waitFor();
+      assert.equal(await card.getByTestId('pt-drive').innerText(), 'فتح الملف في Google Drive');
+      assert.match(await card.getByTestId('pt-remark').innerText(), /^ملاحظة: Video penuh siap\./);
+      await card.getByTestId('pt-copy').click();
+      await card.getByText('تم النسخ!').waitFor();
+      await page.click('[data-lang-option="ms"]');
+
+      // public: read-only (static download badge, no move/edit controls)
+      const q = (await (await fetch(`http://localhost:${GAS_PORT}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ pin: PIN, action: 'create', sheet: 'PRODUCTION', item: { tajuk: 'Queued E2E', tarikh: iso(-1) } }) })).json()).data;
+      const pctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+      await useEmulator(pctx);
+      const pub = await pctx.newPage();
+      watch(pub, 'production-public');
+      await pub.goto(APP + '#production');
+      await synced(pub);
+      const pc = pub.locator('[data-col="QUEUING"] [data-card]').first();
+      await pc.waitFor();
+      assert.equal(await pc.getByTestId('pt-dl').evaluate((e) => e.tagName), 'SPAN', 'public sees a badge, not a select');
+      assert.equal(await pub.getByRole('button', { name: /Mula Sunting|Tandakan Siap|Tambah Kad/ }).count(), 0);
+      await pctx.close();
+      await fetch(`http://localhost:${GAS_PORT}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pin: PIN, action: 'delete', sheet: 'PRODUCTION', id: q.id }) });
+      await card.getByRole('button', { name: 'Padam', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Padam' }).click();
+      await until(() => !row(), 'card deleted');
+    });
+
     await step('Admin Cadangan: Done toggle + reply sync', async () => {
       await go(page, 'cadangan');
       const b = page.locator('li', { hasText: 'Cadangan E2E' });

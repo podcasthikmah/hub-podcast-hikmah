@@ -33,7 +33,7 @@ const VIEWPORTS = [
   { name: '375x812', viewport: { width: 375, height: 812 } },
   { name: '390x844', viewport: { width: 390, height: 844 } },
 ];
-const TABS = ['upcoming', 'panel', 'panduan', 'peringatan', 'kitab', 'youtube', 'cadangan'];
+const TABS = ['upcoming', 'panel', 'panduan', 'peringatan', 'kitab', 'youtube', 'cadangan', 'production'];
 const LANGS = ['ms', 'ar'];
 const FORMS = {
   ms: [['panel', /Tambah Panel/], ['panduan', /Tambah Dokumen/], ['peringatan', /Tambah Peringatan/], ['kitab', /Tambah Kitab/], ['kitab', /Tambah skrip/], ['youtube', /Tambah Episod/]],

@@ -42,6 +42,7 @@ export const DICT = {
     'nav.kitab': 'Promosi Kitab', 'nav.kitab.short': 'Kitab', 'nav.kitab.full': 'Promosi Kitab', 'nav.kitab.desc': 'Kekerapan promosi & skrip',
     'nav.youtube': 'Episod YT', 'nav.youtube.short': 'Episod', 'nav.youtube.full': 'Episode Podcast YT', 'nav.youtube.desc': 'Galeri episod YouTube',
     'nav.cadangan': 'Cadangan', 'nav.cadangan.short': 'Cadangan', 'nav.cadangan.full': 'Cadangan', 'nav.cadangan.desc': 'Kongsi idea penambahbaikan',
+    'nav.production': 'Production Tracker', 'nav.production.short': 'Produksi', 'nav.production.full': 'Production Tracker', 'nav.production.desc': 'Status suntingan episod',
     'nav.more': 'Lagi', 'nav.moreTitle': 'Seksyen lain', 'nav.aria': 'Seksyen utama',
 
     // header / app shell
@@ -151,6 +152,17 @@ export const DICT = {
     'kb.f.nama': 'Nama Kitab', 'kb.f.namaPh': 'cth. Riyadhus Solihin', 'kb.f.bil': 'Bilangan Kekerapan Promosi',
 
     // youtube
+    'pt.eyebrow': 'Pasca-produksi', 'pt.title': 'Production Tracker', 'pt.desc': 'Aliran kerja suntingan episod: dari rakaman yang menunggu, ke proses suntingan, hingga siap.',
+    'pt.add': 'Tambah Kad', 'pt.edit': 'Edit Kad', 'pt.empty': 'Tiada episod', 'pt.emptyHint': 'Belum ada kad dalam kolum ini.',
+    'pt.col.QUEUING': 'QUEUING', 'pt.col.EDITING': 'EDITING IN PROGRESS', 'pt.col.DONE': 'DONE',
+    'pt.colDesc.QUEUING': 'Rakaman menunggu untuk disunting', 'pt.colDesc.EDITING': 'Sedang disunting oleh editor', 'pt.colDesc.DONE': 'Episod siap sepenuhnya',
+    'pt.dl.BELUM': 'Belum Download', 'pt.dl.DAH': 'Dah Download', 'pt.dlLabel': 'Status muat turun',
+    'pt.editor': 'Editor: {name}', 'pt.drive': 'Buka Fail Google Drive', 'pt.noDrive': 'Pautan Google Drive belum ditambah',
+    'pt.remark': 'Remark:', 'pt.copy': 'Salin remark', 'pt.copied': 'Copied!', 'pt.copiedAt': 'Disalin pada',
+    'pt.toEditing': 'Mula Sunting', 'pt.toDone': 'Tandakan Siap', 'pt.back': 'Kembali ke {col}', 'pt.moved': 'Dipindahkan ke {col}',
+    'pt.f.tajuk': 'Tajuk Penuh Episod', 'pt.f.panel': 'Nama Ustaz / Panel', 'pt.f.tarikh': 'Tarikh Rakaman', 'pt.f.status': 'Kolum',
+    'pt.f.dl': 'Status Muat Turun', 'pt.f.editor': 'Editor', 'pt.f.editorPh': 'cth. Syahmie', 'pt.f.drive': 'Pautan Google Drive', 'pt.f.driveHelp': 'Dipaparkan sebagai butang pada kad DONE.',
+    'pt.f.remark': 'Remark', 'pt.f.remarkHelp': 'Tekan Enter untuk perenggan baharu — dipaparkan seperti ditaip.',
     'yt.eyebrow': 'Arkib', 'yt.title': 'Episode Podcast YT', 'yt.desc': 'Episod yang telah diterbitkan. Klik untuk tonton di YouTube.',
     'yt.add': 'Tambah Episod', 'yt.edit': 'Edit Episod', 'yt.empty': 'Belum ada episod', 'yt.invalid': 'Pautan YouTube tidak sah',
     'yt.detected': 'ID video dikesan:', 'yt.unknown': 'Pautan YouTube tidak dikenali.',
@@ -182,6 +194,7 @@ export const DICT = {
     'nav.kitab': 'التعريف بالكتب', 'nav.kitab.short': 'الكتب', 'nav.kitab.full': 'التعريف بالكتب', 'nav.kitab.desc': 'تكرار التعريف والنصوص',
     'nav.youtube': 'الحلقات', 'nav.youtube.short': 'الحلقات', 'nav.youtube.full': 'حلقات البودكاست', 'nav.youtube.desc': 'معرض حلقات يوتيوب',
     'nav.cadangan': 'المقترحات', 'nav.cadangan.short': 'المقترحات', 'nav.cadangan.full': 'المقترحات', 'nav.cadangan.desc': 'شارك أفكار التحسين',
+    'nav.production': 'متابعة الإنتاج', 'nav.production.short': 'الإنتاج', 'nav.production.full': 'متابعة الإنتاج', 'nav.production.desc': 'حالة مونتاج الحلقات',
     'nav.more': 'المزيد', 'nav.moreTitle': 'أقسام أخرى', 'nav.aria': 'الأقسام الرئيسية',
 
     'app.tagline': 'مركز معلومات الضيوف ومديري الحوار',
@@ -279,6 +292,17 @@ export const DICT = {
     'kb.addScriptTitle': 'إضافة نص تعريف', 'kb.editScript': 'تعديل نص التعريف',
     'kb.f.nama': 'اسم الكتاب', 'kb.f.namaPh': 'مثال: رياض الصالحين', 'kb.f.bil': 'عدد مرات التعريف',
 
+    'pt.eyebrow': 'ما بعد الإنتاج', 'pt.title': 'متابعة الإنتاج', 'pt.desc': 'سير عمل مونتاج الحلقات: من التسجيلات المنتظرة، إلى المونتاج، حتى الاكتمال.',
+    'pt.add': 'إضافة بطاقة', 'pt.edit': 'تعديل البطاقة', 'pt.empty': 'لا توجد حلقات', 'pt.emptyHint': 'لا توجد بطاقات في هذا العمود بعد.',
+    'pt.col.QUEUING': 'QUEUING', 'pt.col.EDITING': 'EDITING IN PROGRESS', 'pt.col.DONE': 'DONE',
+    'pt.colDesc.QUEUING': 'تسجيلات بانتظار المونتاج', 'pt.colDesc.EDITING': 'قيد المونتاج لدى المحرّر', 'pt.colDesc.DONE': 'حلقات مكتملة',
+    'pt.dl.BELUM': 'لم يُنزَّل', 'pt.dl.DAH': 'تم التنزيل', 'pt.dlLabel': 'حالة التنزيل',
+    'pt.editor': 'المحرّر: {name}', 'pt.drive': 'فتح الملف في Google Drive', 'pt.noDrive': 'لم يُضف رابط Google Drive بعد',
+    'pt.remark': 'ملاحظة:', 'pt.copy': 'نسخ الملاحظة', 'pt.copied': 'تم النسخ!', 'pt.copiedAt': 'نُسخ في',
+    'pt.toEditing': 'بدء المونتاج', 'pt.toDone': 'تحديد كمكتمل', 'pt.back': 'إرجاع إلى {col}', 'pt.moved': 'نُقل إلى {col}',
+    'pt.f.tajuk': 'العنوان الكامل للحلقة', 'pt.f.panel': 'اسم الشيخ / الضيوف', 'pt.f.tarikh': 'تاريخ التسجيل', 'pt.f.status': 'العمود',
+    'pt.f.dl': 'حالة التنزيل', 'pt.f.editor': 'المحرّر', 'pt.f.editorPh': 'مثال: Syahmie', 'pt.f.drive': 'رابط Google Drive', 'pt.f.driveHelp': 'يظهر كزر في بطاقات DONE.',
+    'pt.f.remark': 'ملاحظة', 'pt.f.remarkHelp': 'اضغط Enter لفقرة جديدة — تُعرض كما كُتبت.',
     'yt.eyebrow': 'الأرشيف', 'yt.title': 'حلقات البودكاست', 'yt.desc': 'الحلقات المنشورة. اضغط للمشاهدة على يوتيوب.',
     'yt.add': 'إضافة حلقة', 'yt.edit': 'تعديل الحلقة', 'yt.empty': 'لا توجد حلقات بعد', 'yt.invalid': 'رابط يوتيوب غير صالح',
     'yt.detected': 'تم التعرف على معرّف الفيديو:', 'yt.unknown': 'رابط يوتيوب غير معروف.',

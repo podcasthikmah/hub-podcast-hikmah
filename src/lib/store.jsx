@@ -26,7 +26,8 @@ export function DataProvider({ children }) {
   tRef.current = t;
   // Stale-while-revalidate: render cached JSON instantly (or seed on very first mock run).
   const cached = storage(CACHE_KEY, null);
-  const [db, setDb] = useState(() => cached?.data || (api.mode === 'mock' ? buildSeed() : emptyDB()));
+  // emptyDB() first: a cache saved before a tab existed (e.g. PRODUCTION) still gets an empty list
+  const [db, setDb] = useState(() => (cached?.data ? { ...emptyDB(), ...cached.data } : api.mode === 'mock' ? { ...emptyDB(), ...buildSeed() } : emptyDB()));
   const [lastSync, setLastSync] = useState(cached?.at || null);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState(null);
