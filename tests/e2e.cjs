@@ -482,11 +482,40 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       assert.match(await page.locator('[data-col="EDITING"]').getByTestId('pt-col-title').innerText(), /⏳ \[ EDITING IN PROGRESS \]/);
       assert.match(await page.locator('[data-col="DONE"]').getByTestId('pt-col-title').innerText(), /✅ \[ DONE \]/);
 
-      // admin adds a card -> lands in QUEUING as "Belum Download"
+      // the episode picker is fed by List Panel (Upcoming): seed one episode with two panelists + a TBD one
+      const api = async (body) => (await (await fetch(`http://localhost:${GAS_PORT}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pin: PIN, ...body }) })).json()).data;
+      const seeded = [
+        await api({ action: 'create', sheet: 'PANEL', item: { tajuk: 'Tafsir Kalami E2E', nama_panel: 'Dr Zainul Abidin', tarikh: iso(-2) } }),
+        await api({ action: 'create', sheet: 'PANEL', item: { tajuk: 'Tafsir Kalami E2E', nama_panel: 'Ustaz Hafiz', tarikh: iso(-2) } }),
+        await api({ action: 'create', sheet: 'PANEL', item: { tajuk: 'Episod TBD E2E', nama_panel: 'Ustaz TBD', tarikh: 'Belum Ditentukan' } }),
+      ];
+      rt.cache.clear();
+      await page.reload();
+      await synced(page);
+      await go(page, 'production');
+
+      // admin adds a card: pick the episode -> panel + date fill in and stay locked -> lands in QUEUING
       await page.getByRole('button', { name: 'Tambah Kad' }).click();
-      await page.fill('#f-tajuk', 'Tafsir Kalami E2E');
-      await page.fill('#f-panel', 'Dr Zainul Abidin');
-      await page.fill('#f-tarikh', iso(-2));
+      assert.equal(await page.locator('#f-_slot').evaluate((e) => e.tagName), 'SELECT', 'title is a dropdown');
+      const optTexts = await page.locator('#f-_slot option').allInnerTexts();
+      const want = optTexts.find((o) => o.startsWith('Tafsir Kalami E2E — '));
+      assert.ok(want, `episode listed: ${optTexts.join(' | ')}`);
+      assert.match(want, /^Tafsir Kalami E2E — Dr Zainul Abidin & Ustaz Hafiz \(.+\)$/);
+      assert.ok(!optTexts.some((o) => o.includes('Episod TBD E2E')), 'Belum Ditentukan episodes are excluded');
+      for (const id of ['#f-panel', '#f-tarikh']) {
+        const box = page.locator(id);
+        assert.equal(await box.getAttribute('aria-readonly'), 'true');
+        assert.equal(await box.evaluate((e) => e.tagName), 'DIV', `${id} is a display, not an input/select`);
+      }
+      await page.locator('#f-_slot').selectOption({ label: want });
+      assert.equal(await page.locator('#f-panel').getAttribute('data-value'), 'Dr Zainul Abidin & Ustaz Hafiz');
+      assert.equal(await page.locator('#f-tarikh').getAttribute('data-value'), iso(-2));
+      assert.match(await page.locator('#f-tarikh').innerText(), new RegExp(String(Number(iso(-2).slice(8)))));
+      // locked: typing into the display does nothing
+      await page.locator('#f-panel').click();
+      await page.keyboard.type('XYZ');
+      assert.equal(await page.locator('#f-panel').getAttribute('data-value'), 'Dr Zainul Abidin & Ustaz Hafiz');
+      assert.equal(await page.locator('#f-panel input, #f-panel textarea, #f-tarikh input').count(), 0);
       await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
       await synced(page);
       const row = () => sheet(rt, 'PRODUCTION').find((r) => r.tajuk === 'Tafsir Kalami E2E');
@@ -497,6 +526,9 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       };
       await until(() => row(), 'card saved');
       assert.equal(row().status, 'QUEUING');
+      assert.equal(row().panel, 'Dr Zainul Abidin & Ustaz Hafiz');
+      assert.equal(row().tarikh, iso(-2));
+      assert.ok(!('_slot' in row()) && !('hari' in row()), 'no extra columns written');
       const card = page.locator(`[data-card="${row().id}"]`);
       assert.ok(await page.locator('[data-col="QUEUING"]').locator(`[data-card="${row().id}"]`).count() === 1);
       await card.getByTestId('pt-date').waitFor();
@@ -517,6 +549,8 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
 
       // DONE card: add Drive link + multi-paragraph remark
       await card.getByRole('button', { name: 'Edit', exact: true }).click();
+      assert.equal(await page.locator('#f-_slot option:checked').innerText(), want, 'edit pre-selects the episode');
+      assert.equal(await page.locator('#f-panel').getAttribute('data-value'), 'Dr Zainul Abidin & Ustaz Hafiz');
       await page.fill('#f-gdrive_url', 'https://drive.google.com/drive/folders/E2E123');
       await page.fill('#f-remark', 'Video penuh siap.\nKlip pendek: 3 buah.');
       await page.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
@@ -545,6 +579,15 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       assert.match(await card.getByTestId('pt-remark').innerText(), /^ملاحظة: Video penuh siap\./);
       await card.getByTestId('pt-copy').click();
       await card.getByText('تم النسخ!').waitFor();
+      await page.getByRole('button', { name: 'إضافة بطاقة' }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByText('العنوان الكامل للحلقة').waitFor();
+      assert.equal(await page.locator('#f-_slot option').first().innerText(), '— اختر الحلقة —');
+      assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+      assert.match(await page.locator('#f-panel').innerText(), /يُملأ تلقائياً/);
+      await page.locator('#f-_slot').selectOption({ index: 1 });
+      assert.ok((await page.locator('#f-tarikh').innerText()).match(/[\u0600-\u06FF]/), 'Arabic date/day in RTL');
+      await dlg.getByRole('button', { name: 'إلغاء' }).click();
       await page.click('[data-lang-option="ms"]');
 
       // public: read-only (static download badge, no move/edit controls)
@@ -565,6 +608,7 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       await card.getByRole('button', { name: 'Padam', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Padam' }).click();
       await until(() => !row(), 'card deleted');
+      for (const r of seeded) await api({ action: 'delete', sheet: 'PANEL', id: r.id });
     });
 
     await step('Admin Cadangan: Done toggle + reply sync', async () => {
@@ -826,6 +870,51 @@ async function scheduleSyncFlow(page, tag, { checkHero = false } = {}) {
       await mp.waitForSelector('[data-testid="admin-banner"]');
       rt.cache.clear();
       await scheduleSyncFlow(mp, 'M');
+      await mctx.close();
+    });
+
+    await step('Mobile (iPhone 13): Production Tambah Kad — pick episode, panel + date auto-fill & locked, save (BM + عربي)', async () => {
+      const post = async (body) => (await (await fetch(`http://localhost:${GAS_PORT}/exec`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ pin: PIN, ...body }) })).json()).data;
+      const p1 = await post({ action: 'create', sheet: 'PANEL', item: { tajuk: 'Adab Penuntut Mobile E2E', nama_panel: 'Ustaz Mobile', tarikh: iso(5) } });
+      rt.cache.clear();
+      const mctx = await browser.newContext({ ...devices['iPhone 13'] });
+      await useEmulator(mctx);
+      const mp = await mctx.newPage();
+      watch(mp, 'mobile-production');
+      await mp.goto(APP + '#production');
+      await synced(mp);
+      await adminLogin(mp);
+      await mp.waitForSelector('[data-testid="admin-banner"]');
+      for (const lang of ['ms', 'ar']) {
+        await mp.click(`[data-lang-option="${lang}"]`).catch(() => {});
+        await mp.getByRole('button', { name: lang === 'ms' ? 'Tambah Kad' : 'إضافة بطاقة' }).click();
+        const sel = mp.locator('#f-_slot');
+        const label = (await sel.locator('option').allInnerTexts()).find((o) => o.includes('Ustaz Mobile') || o.includes('Mobile'));
+        assert.ok(label, 'episode in dropdown');
+        await sel.selectOption({ label });
+        assert.equal(await mp.locator('#f-panel').getAttribute('data-value'), 'Ustaz Mobile');
+        assert.equal(await mp.locator('#f-tarikh').getAttribute('data-value'), iso(5));
+        assert.equal(await mp.locator('#f-panel').getAttribute('aria-readonly'), 'true');
+        assert.equal(await mp.locator('#f-tarikh').getAttribute('aria-readonly'), 'true');
+        const over = await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.ok(over <= 1, `no horizontal overflow (${over}px)`);
+        const box = await mp.locator('#f-panel').boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= 390 + 1, 'display field inside the viewport');
+        if (process.env.PT_SHOT) await mp.screenshot({ path: `${process.env.PT_SHOT}-${lang}.png` });
+        if (lang === 'ms') {
+          await mp.getByRole('dialog').getByRole('button', { name: 'Simpan' }).click();
+          let r;
+          for (let i = 0; i < 150 && !(r = sheet(rt, 'PRODUCTION').find((x) => x.tajuk === 'Adab Penuntut Mobile E2E')); i++) await mp.waitForTimeout(100);
+          assert.ok(r, 'card saved from mobile');
+          assert.equal(r.panel, 'Ustaz Mobile');
+          assert.equal(r.tarikh, iso(5));
+          await post({ action: 'delete', sheet: 'PRODUCTION', id: r.id });
+        } else {
+          await mp.getByRole('dialog').getByRole('button', { name: 'إلغاء' }).click();
+          await mp.click('[data-lang-option="ms"]').catch(() => {});
+        }
+      }
+      await post({ action: 'delete', sheet: 'PANEL', id: p1.id });
       await mctx.close();
     });
 
